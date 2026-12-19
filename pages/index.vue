@@ -140,6 +140,13 @@ watch(
   { flush: "sync" },
 );
 const menuOpen = ref(false);
+const signOutOpen = ref(false);
+function openSignOut() { signOutOpen.value = true; }
+function cancelSignOut() { signOutOpen.value = false; }
+function confirmSignOut() {
+  signOutOpen.value = false;
+  store.logout();
+}
 const accountInitials = computed(() =>
   (store.user?.full_name || "ForestShield")
     .trim()
@@ -285,7 +292,12 @@ function login(id) {
 function open(i, source = page.value) {
   menuOpen.value = false;
   window.scrollTo(0, 0);
-  detailSource.value = source;
+  // A coordinator opening an UNDER_REVIEW report from any list
+  // (including Dashboard > Recent activity) should see the review workflow.
+  detailSource.value =
+    role.value === "COORDINATOR" && i.status === "UNDER_REVIEW"
+      ? "review"
+      : source;
   reviewReason.value = "";
   reasonChoice.value = "";
   assignee.value = "";
@@ -585,37 +597,51 @@ async function addUpdate() {
           {{ n[1] }}
         </button>
       </nav>
-      <div class="account">
-        <div class="account-identity">
+      <div class="mobile-account-tools" aria-label="Account menu">
+        <div class="mobile-account-identity">
           <ProfileAvatar :picture="store.avatar" :initials="accountInitials" />
-          <div class="account-name">
-            <strong :title="store.user.full_name">{{
-              store.user.full_name
-            }}</strong>
+          <span>
+            <strong>{{ store.user.full_name }}</strong>
             <small>{{ roleLabel(role) }}</small>
-          </div>
+          </span>
         </div>
-        <button type="button" class="account-profile" @click="go('profile')">
+        <button type="button" class="mobile-account-link" @click="go('profile'); menuOpen = false">
+          <span class="mobile-account-link-icon">◎</span>
           My profile
         </button>
-        <button type="button" class="account-refresh" @click="startGuide">
+        <button type="button" class="mobile-account-link" @click="startGuide">
+          <span class="mobile-account-link-icon">▤</span>
           Quick guide
         </button>
-        <div class="account-actions">
-          <button
-            type="button"
-            class="account-refresh"
-            :disabled="store.loading"
-            @click="
-              store
-                .run('load')
-                .then(() => incident && store.images(incident))
-                .catch(() => {})
-            "
-          >
-            Refresh</button
-          ><button type="button" @click="store.logout()">Sign out</button>
+        <button
+          type="button"
+          class="mobile-account-link"
+          :disabled="store.loading"
+          @click="store.run('load').then(() => incident && store.images(incident)).catch(() => {}); menuOpen = false"
+        >
+          <span class="mobile-account-link-icon">↻</span>
+          {{ store.loading ? "Refreshing…" : "Refresh data" }}
+        </button>
+        <button type="button" class="mobile-account-link mobile-account-logout" @click="openSignOut(); menuOpen = false">
+          <span class="mobile-account-link-icon">⇥</span>
+          Sign out
+        </button>
+      </div>
+      <div class="sidebar-footer">
+        <div class="sidebar-footer-art" aria-hidden="true">
+          <svg viewBox="0 0 180 82" fill="none">
+            <path d="M18 72V48M18 55C7 53 4 45 5 37c9 1 15 6 13 18ZM18 48c0-13 7-21 18-24 2 12-5 22-18 24Z" />
+            <path d="M52 72V31M52 48C37 46 33 36 35 25c12 2 20 10 17 23ZM52 35c1-16 11-25 24-27 1 15-8 25-24 27Z"/>
+            <path d="M88 72V42M88 53C77 51 73 44 74 35c9 1 15 7 14 18ZM88 43c1-12 8-19 18-20 1 11-6 18-18 20Z"/>
+            <path d="M0 72h180"/>
+            <path d="M120 72V29M120 46c-14-2-19-11-17-22 12 2 19 10 17 22Zm0-14c1-15 10-23 22-24 1 14-7 23-22 24Z"/>
+            <path d="M151 72V45M151 56c-9-1-13-7-12-15 8 1 13 6 12 15Zm0-10c1-10 7-16 16-17 1 10-5 16-16 17Z"/>
+          </svg>
         </div>
+        <span class="sidebar-footer-kicker">ROOTED IN COMMUNITY</span>
+        <p>Small actions today.<br />Healthier forests tomorrow.</p>
+        <span class="sidebar-footer-rule"></span>
+        <small>ForestShield <span>·</span> Butuan</small>
       </div>
     </aside>
         <main
@@ -624,13 +650,49 @@ async function addUpdate() {
       :aria-busy="workspaceLoading"
     >
       <div class="top">
-        <span
-          >ForestShield /
+        <span class="top-breadcrumb">
+          ForestShield /
           {{
             nav.find(([key]) => key === page)?.[1] ||
             (page === "profile" ? "My profile" : "Incident details")
-          }}</span
-        >
+          }}
+        </span>
+        <Teleport to="body">
+          <div class="top-account-bar" aria-label="Account controls">
+            <button
+              type="button"
+              class="top-dock-action top-dock-profile"
+              :aria-label="`My profile: ${store.user.full_name}`"
+              :title="`My profile — ${store.user.full_name} (${roleLabel(role)})`"
+              :aria-current="page === 'profile' ? 'page' : undefined"
+              @click="go('profile')"
+            >
+              <ProfileAvatar :picture="store.avatar" :initials="accountInitials" />
+            </button>
+            <span class="top-dock-divider" aria-hidden="true"></span>
+            <button type="button" class="top-dock-action" aria-label="Quick guide" title="Quick guide" @click="startGuide">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16M8 7h8M8 11h7"/></svg>
+            </button>
+            <button
+              type="button"
+              class="top-dock-action"
+              aria-label="Refresh data"
+              :title="store.loading ? 'Refreshing…' : 'Refresh data'"
+              :disabled="store.loading"
+              @click="
+                store
+                  .run('load')
+                  .then(() => incident && store.images(incident))
+                  .catch(() => {})
+              "
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3"/></svg>
+            </button>
+            <button type="button" class="top-dock-action top-dock-signout" aria-label="Sign out" title="Sign out" @click="openSignOut">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+            </button>
+          </div>
+        </Teleport>
       </div>
       <WorkspaceSkeleton v-if="workspaceLoading" />
       <p v-if="store.problem" role="alert">{{ store.problem }}</p>
@@ -1201,5 +1263,32 @@ async function addUpdate() {
         <IncidentList :items="rows" @open="open" />
       </section>
     </main>
+    <Teleport to="body">
+      <div
+        v-if="signOutOpen"
+        class="signout-overlay"
+        role="presentation"
+        @click.self="cancelSignOut"
+        @keydown.esc="cancelSignOut"
+      >
+        <section
+          class="signout-dialog"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="signout-title"
+          aria-describedby="signout-description"
+        >
+          <div class="signout-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+          </div>
+          <h2 id="signout-title">Are you sure you want to sign out?</h2>
+          <p id="signout-description">You will need to sign in again to access your ForestShield workspace.</p>
+          <div class="signout-actions">
+            <button type="button" class="signout-cancel" @click="cancelSignOut">Cancel</button>
+            <button type="button" class="signout-confirm" @click="confirmSignOut">Yes, sign out</button>
+          </div>
+        </section>
+      </div>
+    </Teleport>
   </div>
 </template>
