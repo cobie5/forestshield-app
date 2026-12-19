@@ -47,7 +47,10 @@ export async function review(i, photo) {
     body: JSON.stringify({
       model,
       temperature: 0,
-      max_tokens: 450,
+      reasoning_effort: "none",
+      reasoning_format: "hidden",
+      response_format: { type: "json_object" },
+      max_completion_tokens: 700,
       messages: [
         {
           role: "system",
