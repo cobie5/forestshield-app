@@ -17,6 +17,7 @@ const email = ref(""),
   awaitingEmail = ref("");
 async function signIn(google = false) {
   if (pending || busy.value) return;
+  store.problem = "";
   if (signup.value && !google) {
     if (!validPassword(password.value)) {
       error.value = "Meet all five password requirements.";
@@ -43,7 +44,11 @@ async function signIn(google = false) {
     if (google) {
       const { data, error: e } = await api.signInWithOAuth({
         provider: "google",
-        options: { redirectTo, skipBrowserRedirect: true },
+        options: {
+          redirectTo,
+          skipBrowserRedirect: true,
+          queryParams: { prompt: "select_account" },
+        },
       });
       if (e) throw e;
       if (!data.url) throw Error("Google sign-in could not start. Try again.");
